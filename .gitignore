@@ -1,0 +1,11 @@
+/analysis/
+/build/
+/dist/
+/release/
+/CatCursor/
+*.zip
+*.log
+frame*.png
+/BUILD.txt
+.vs/
+*.user
