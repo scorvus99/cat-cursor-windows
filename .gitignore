@@ -9,3 +9,5 @@ frame*.png
 /BUILD.txt
 .vs/
 *.user
+app.js
+*-frame*.png

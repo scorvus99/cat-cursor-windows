@@ -1,0 +1,70 @@
+using System;
+using System.IO;
+using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
+using System.Windows.Forms;
+using System.Runtime.InteropServices;
+
+// Creates a portable app from a local copy of the exact supported engine.
+// No network access, package restore, installation or administrator privileges.
+static class Builder {
+ const string EngineHash="3305BF0F2995F1D3FEE572DC7F1DFE07731255032FF63A42FE1A642073837DCF";
+ static void Compile(string dir, string args) {
+  string compiler=Path.Combine(RuntimeEnvironment.GetRuntimeDirectory(),"csc.exe");
+  var start=new ProcessStartInfo(compiler,"/nologo /codepage:65001 /target:winexe /platform:x64 /optimize+ /win32icon:cat.ico "+args);
+  start.WorkingDirectory=dir;
+  start.UseShellExecute=false;
+  start.CreateNoWindow=true;
+  start.RedirectStandardOutput=true;
+  using(var p=Process.Start(start)){
+   string output=p.StandardOutput.ReadToEnd();
+   p.WaitForExit();
+   if(p.ExitCode!=0)throw new InvalidOperationException(output);
+  }
+ }
+ [STAThread] static int Main(string[] args){
+  Application.EnableVisualStyles();
+  bool batch=args.Length==2;
+  string dir=Path.Combine(Path.GetTempPath(),"CatBuilder-"+Guid.NewGuid().ToString("N"));
+  try{
+   string file,output;
+   if(batch){file=args[0];output=args[1];}
+   else{
+    using(var open=new OpenFileDialog{Title="Выберите локальный app.js · Cat Cursor от Bitan Paul",Filter="Cat Cursor (app.js)|app.js|JavaScript (*.js)|*.js"}){
+     if(open.ShowDialog()!=DialogResult.OK)return 0;
+     file=open.FileName;
+    }
+    using(var save=new SaveFileDialog{Title="Сохранить автономную программу",FileName="CatCursor-Offline.exe",Filter="Windows (*.exe)|*.exe"}){
+     if(save.ShowDialog()!=DialogResult.OK)return 0;
+     output=save.FileName;
+    }
+   }
+   if(!output.EndsWith(".exe",StringComparison.OrdinalIgnoreCase))throw new IOException("Ожидается имя с расширением .exe.");
+   byte[] data=File.ReadAllBytes(file);
+   using(var sha=SHA256.Create()){
+    if(BitConverter.ToString(sha.ComputeHash(data)).Replace("-","")!=EngineHash)
+     throw new InvalidDataException("Версия app.js не совпадает с проверенной. Сборка остановлена.");
+   }
+   Directory.CreateDirectory(dir);
+   foreach(string item in new[]{"Pet.cs","Volume.cs","Portable.cs","cat.ico","view.html","Microsoft.Web.WebView2.Core.dll","WebView2Loader.dll","LICENSE.txt","NOTICE.txt"}){
+    using(var input=typeof(Builder).Assembly.GetManifestResourceStream(item))
+    using(var dest=File.Open(Path.Combine(dir,item),FileMode.CreateNew,FileAccess.Write,FileShare.None))
+     input.CopyTo(dest);
+   }
+   string html=Path.Combine(dir,"view.html");
+   string page=File.ReadAllText(html).Replace("<!-- ENGINE -->","<script>"+Encoding.UTF8.GetString(data)+"</script>");
+   File.WriteAllText(html,page,new UTF8Encoding(false));
+   Compile(dir,"/out:CatCursor.exe /r:Microsoft.Web.WebView2.Core.dll /resource:view.html,view.html Pet.cs Volume.cs");
+   Compile(dir,"/out:CatCursor-Offline.exe /resource:CatCursor.exe /resource:Microsoft.Web.WebView2.Core.dll /resource:WebView2Loader.dll /resource:LICENSE.txt /resource:NOTICE.txt Portable.cs");
+   File.Copy(Path.Combine(dir,"CatCursor-Offline.exe"),output,!batch);
+   if(!batch)MessageBox.Show("Автономная программа готова.\n"+output,"Cat Cursor");
+   return 0;
+  }catch(Exception e){
+   if(!batch)MessageBox.Show(e.Message,"Cat Cursor",MessageBoxButtons.OK,MessageBoxIcon.Error);
+   return 1;
+  }finally{
+   try{if(Directory.Exists(dir))Directory.Delete(dir,true);}catch(IOException){}catch(UnauthorizedAccessException){}
+  }
+ }
+}

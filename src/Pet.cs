@@ -44,7 +44,9 @@ class Pet : Form {
  readonly string folder=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"BrowserData");
  CoreWebView2Controller host;
  CoreWebView2 web;
- bool ready,busy,paused,loading,orange,offline;
+ bool ready,busy,paused,loading,orange;
+ readonly HashSet<string> states=new HashSet<string>();
+ bool failed;
  int wheel,frames;
  Point startDrag;
  bool down,drag;
@@ -95,6 +97,21 @@ class Pet : Form {
    host=await env.CreateCoreWebView2ControllerAsync(Handle);
    host.IsVisible=false;host.Bounds=new Rectangle(0,0,320,320);
    web=host.CoreWebView2;web.IsMuted=true;
+   web.AddWebResourceRequestedFilter("*",CoreWebView2WebResourceContext.All);
+   web.WebResourceRequested+=(s,e)=>{
+    var uri=new Uri(e.Request.Uri);
+    if(uri.Scheme=="http"||uri.Scheme=="https"){
+     Log("Blocked external request: "+uri.Host);
+     failed=true;
+     e.Response=env.CreateWebResourceResponse(null,403,"Offline","");
+    }
+   };
+   if(test){
+    await web.CallDevToolsProtocolMethodAsync("Network.enable","{}");
+    await web.CallDevToolsProtocolMethodAsync("Network.emulateNetworkConditions",
+      "{\"offline\":true,\"latency\":0,\"downloadThroughput\":0,\"uploadThroughput\":0}");
+    Log("WebView2 offline");
+   }
    web.Settings.AreHostObjectsAllowed=false;
    web.NewWindowRequested+=(s,e)=>e.Handled=true;
    web.PermissionRequested+=(s,e)=>e.State=CoreWebView2PermissionState.Deny;
@@ -121,7 +138,7 @@ class Pet : Form {
    x=800;y=800;
    if(frames>25)x+=Math.Min(450,(frames-25)*12);
    if(frames==84)Act("pawLeft");
-   if(frames==114){orange=true;Act("meow");}
+   if(frames==114)Act("meow");
    drag=frames>=151&&frames<185;
    if(frames==205)wheel=360;
    if(frames==260)Act("pawRight");
@@ -129,9 +146,21 @@ class Pet : Form {
    if(frames==350)Act("purr360");
    if(frames==510)Act("spinFall");
    loading=frames>=740&&frames<810;
-   if(frames==820)Act("sleep");
-   if(frames==910)Act("wake");
-   if(frames>=1020){Log("done");Environment.ExitCode=offline?2:0;Close();return;}
+   if(frames==815)Act("sit");
+   if(frames==845)Act("lieDown");
+   if(frames==880)Act("sleep");
+   if(frames==930)Act("wake");
+   if(frames>=1020){
+    foreach(string id in "idle walk run sit loading lieDown sleep wake pawLeft pawRight pawBoth spinFall purr360 stretch meow roll".Split(' ')){
+     if(!states.Contains(id)){Log("missing "+id);failed=true;}
+    }
+    Log((orange?"orange":"black")+" states "+states.Count);
+    if(!orange){
+     orange=true;frames=0;states.Clear();state="";
+     web.Reload();ready=false;return;
+    }
+    Log("done");Environment.ExitCode=failed?2:0;Close();return;
+   }
   }
   string act=actions.Count>0?actions.Dequeue():"";
   busy=true;sent=watch.ElapsedMilliseconds;
@@ -141,11 +170,12 @@ class Pet : Form {
  void Receive(string value){
   busy=false;
   if(value=="ready"){ready=true;Log(value);return;}
-  if(value.StartsWith("error|")){Log(value);return;}
+  if(value.StartsWith("error|")){failed=true;Log(value);status.Text="Ошибка анимации";if(test){Environment.ExitCode=2;Close();}return;}
   var p=value.Split('|');if(p.Length!=4)return;
   if(state!=p[0]){
-   state=p[0];offline=state=="local";Log(state+" "+frames+" "+p[1]+" "+p[2]);
-   status.Text=offline?"Резервный режим":"Cat Cursor · @bitan_builds";
+   state=p[0];Log(state+" "+frames+" "+p[1]+" "+p[2]);
+   if(test)states.Add(state);
+   status.Text="Cat Cursor · Автономно";
   }
   frames++;
   int x=int.Parse(p[1])-500+SystemInformation.VirtualScreen.Left;
@@ -155,7 +185,7 @@ class Pet : Form {
   y=Math.Max(area.Top+52,Math.Min(area.Bottom-28,y));
   using(var stream=new MemoryStream(Convert.FromBase64String(p[3])))
   using(var bitmap=new Bitmap(stream)){
-   if(test && (frames%30==0||frames==168))bitmap.Save("frame"+frames+".png",System.Drawing.Imaging.ImageFormat.Png);
+   if(test && (frames%30==0||frames==168))bitmap.Save((orange?"orange":"black")+"-frame"+frames+".png",System.Drawing.Imaging.ImageFormat.Png);
    Draw(bitmap,new Point(x-bitmap.Width/2,y-bitmap.Height*5/8));
   }
   if(watch.ElapsedMilliseconds-sent>=16)BeginInvoke(new Action(delegate{Tick(null,EventArgs.Empty);}));
