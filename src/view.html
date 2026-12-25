@@ -4,59 +4,166 @@
 <script>
 "use strict";
 (()=>{
-const port=chrome.webview, canvas=document.createElement("canvas"), g=canvas.getContext("2d",{willReadFrequently:true});
-canvas.width=canvas.height=256;
-let ctl, old=0, px,py, lastCoat;
-function ellipse(x,y,w,h,color){
- g.fillStyle=color;g.beginPath();g.ellipse(x,y,w,h,0,0,Math.PI*2);g.fill();
+const port=chrome.webview;
+const canvas=document.createElement("canvas"), g=canvas.getContext("2d",{willReadFrequently:true});
+const yarn=document.createElement("canvas"), pen=yarn.getContext("2d",{willReadFrequently:true});
+const {ball,audio,depth,lift}=window.petAssets;
+const report=message=>port.postMessage("info|"+message);
+let ctl, old=0, px,py, lastCoat,holding=false,previous,resetId=-1,previousBall="";
+let context,master,analyser,level=0,enabled=0,sleepStart=0,lastMeow=-1000;
+const samples={},playing=new Set(),counts=new Set();
+const groups={meow1:1,meow2:1,meow3:1,meow4:1,mew1:1,mew2:1,purr:2,pat:4,pats:4,rub:8,drop:8,roll:16,fall:16,sleep:32};
+async function prepareAudio(){
+ try{
+  context=new AudioContext();
+  master=context.createGain();master.gain.value=0;
+  analyser=context.createAnalyser();
+  master.connect(analyser);analyser.connect(context.destination);
+  await Promise.all(Object.keys(groups).map(async name=>{
+   const bytes=Uint8Array.from(atob(audio[name]),c=>c.charCodeAt(0));
+   samples[name]=await context.decodeAudioData(bytes.buffer);
+  }));
+  await context.resume();
+  report("Original samples decoded "+Object.keys(samples).length+" / "+context.state);
+ }catch(e){report("Sound unavailable "+e.message)}
 }
-let holding=false;
-function yarn(p,s,now){
- g.save();
- g.translate(128+(p.grip.x-p.x)/s*1.16,148+(p.grip.y-p.y)/s*1.16-13);
- g.lineCap="round";
- for(const outline of [true,false]){
-  g.strokeStyle=outline?"#f6f6f3":"#e9b53a";g.lineWidth=outline?8:3;
-  g.beginPath();g.moveTo(0,8);g.bezierCurveTo(10,48,38,12,52,35+5*Math.sin(now/190));g.stroke();
-  ellipse(0,0,outline?24:21,outline?24:21,g.strokeStyle);
- }
- g.clip();g.rotate(now/380);g.strokeStyle="#b98717";g.lineWidth=1.6;
- for(let i=-16;i<=16;i+=8){
-  g.beginPath();g.moveTo(-22,i);g.quadraticCurveTo(0,i+12,22,i);g.stroke();
- }
- g.rotate(1.7);
- for(let i=-12;i<=12;i+=8){
-  g.beginPath();g.moveTo(-22,i);g.quadraticCurveTo(0,i-18,22,i);g.stroke();
- }
- g.restore();
+function end(item,fade=.045){
+ if(!playing.delete(item))return;
+ const t=context.currentTime, param=item.gain.gain;
+ param.cancelScheduledValues(t);param.setTargetAtTime(0,t,fade/4);
+ item.source.stop(t+fade);
 }
+function configure(vol,mask){
+ level=vol;enabled=mask;
+ if(!master)return;
+ master.gain.setTargetAtTime(vol/100,context.currentTime,.012);
+ for(const item of playing)if(!vol||!(groups[item.name]&mask))end(item);
+}
+function play(name,repeat=false){
+ if(!samples[name]||!(enabled&groups[name])||!level)return;
+ const source=context.createBufferSource(), gain=context.createGain(), item={name,source,gain};
+ source.buffer=samples[name];
+ if(groups[name]&35)source.playbackRate.value=lastCoat==="orange"?.88:1.06;
+ if(repeat){
+  const [offset,length]=audio.loops[name];
+  source.loop=true;source.loopStart=offset;source.loopEnd=offset+length;
+  gain.gain.value=0;gain.gain.setTargetAtTime(1,context.currentTime,name==="sleep"?.36:.05);
+ }
+ source.connect(gain);gain.connect(master);playing.add(item);
+ source.onended=()=>playing.delete(item);
+ source.start(0,repeat?source.loopStart:0);
+ if(!counts.has(name)){report("Sound "+name);counts.add(name)}
+}
+function loop(name,on){
+ const item=Array.from(playing).find(v=>v.name===name);
+ if(!on&&item)end(item,name==="sleep"?.8:.16);
+ if(on&&!item)play(name,true);
+}
+function connectController(x,y,scale){
+ ctl=CatController.create({x,y,scale});
+ ctl.on("hit",hit=>{
+  play(hit.side==="both"?"pats":"pat");
+  if(!showBall||holding)return;
+  const dx=ball.b.x-hit.x,dz=ball.b.z-hit.y/depth;
+  if(Math.hypot(dx,dz)>ball.b.r+26*currentScale)return;
+  const a=(previous?previous.pose.root.yaw:0)+({left:-.22,right:.22}[hit.side]||0);
+  ball.push(950*Math.sin(a),950*Math.cos(a),210);
+ });
+ ctl.on("meow",e=>{
+  const now=performance.now();
+  if(now-lastMeow<500)return;
+  lastMeow=now;
+  const clips=audio.voices.cat[e.loud>.5?"loud":"soft"];
+  play(clips[Math.floor(Math.random()*clips.length)]);
+ });
+ ctl.on("state",e=>{
+  if(e.state==="stretch")play("rub");
+  if(e.prev==="stretch"&&e.state!=="spinFall")play("drop");
+  if(e.state==="spinFall")play("fall");
+  if(e.state==="sleep")sleepStart=performance.now();
+ });
+}
+let currentScale=1,showBall=false,carryTime=0;
+function advanceBall(p,dt,zoom,mouseX,mouseY,hover){
+ const b=ball.b;
+ if(holding){
+  carryTime+=dt;
+  const a=p.pose.root.yaw,grip=p.grip,w=grip?grip.g:0;
+  const tx=grip?grip.x+Math.sin(a)*b.r*.85:mouseX;
+  const ty=grip?grip.y+Math.cos(a)*b.r*.85*depth:mouseY;
+  const fraction=Math.min(1,Math.max(carryTime/.3,1-Math.exp(-dt/.035)));
+  ball.carry(b.x+(mouseX+(tx-mouseX)*w-b.x)*fraction,
+   b.z+((mouseY+b.r*lift+(ty-mouseY-b.r*lift)*w)/depth-b.z)*fraction,dt);
+ }else if(previous&&!hover&&dt>0&&b.y<1.5*b.r){
+  // Push the ball away from the cat's chest in the ground plane.
+  const a=p.pose.root.yaw;
+  const dx=b.x-p.x-Math.sin(a)*6*zoom,dz=b.z-p.y/depth-Math.cos(a)*6*zoom;
+  const distance=Math.hypot(dx,dz)||1,overlap=b.r+13*zoom-distance;
+  if(overlap>0){
+   const nx=dx/distance,nz=dz/distance;
+   const speed=nx*((p.x-previous.x)/dt-b.vx)+nz*((p.y-previous.y)/depth/dt-b.vz);
+   b.x+=nx*overlap;b.z+=nz*overlap;
+   if(speed>0)ball.push(nx*speed*1.12,nz*speed*1.12,speed>500?90:0);
+  }
+ }
+ ball.step(dt,holding);
+ const c=ball.center(),x=Math.round(c.x),y=Math.round(c.y);
+ const key=[x,y,b.r,b.y.toFixed(2),b.m[0].toFixed(4)].join(",");
+ if(key===previousBall)return "";
+ previousBall=key;
+ const half=Math.ceil(b.r*5+12);
+ if(yarn.width!==half*2)yarn.width=yarn.height=half*2;
+ pen.setTransform(1,0,0,1,0,0);pen.clearRect(0,0,yarn.width,yarn.height);
+ pen.translate(half-x,half-y);ball.draw(pen);
+ return [x,y,Math.round(b.r+3),yarn.toDataURL().split(",")[1]].join("|");
+}
+const meter=new Float32Array(2048);
+let measured=false;
 port.addEventListener("message",ev=>{
  try{
- let [mx,my,zoom,coat,act,wheel,loading,drag]=ev.data.split("|");
- mx=+mx;my=+my;zoom=+zoom;
+ if(ev.data==="pause"){configure(0,0);return}
+ let [mx,my,zoom,coat,act,wheel,loading,drag,visible,reset,bx,by,bw,bh,volume,mask,hover,testing]=ev.data.split("|");
+ mx=+mx;my=+my;zoom=+zoom;currentScale=zoom;
  const now=performance.now(),dt=Math.min(.05,(now-old)/1000);old=now;
+ if(level!==+volume||enabled!==+mask)configure(+volume,+mask);
  const size=Math.round(144*zoom)*2;
  if(canvas.width!==size)canvas.width=canvas.height=size;
  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,size,size);
  g.translate(size/2,size*.625);g.scale(zoom/1.16,zoom/1.16);g.translate(-128,-148);
- if(!ctl)ctl=CatController.create({x:mx,y:my,scale:zoom});
+ if(!ctl)connectController(mx,my,zoom);
  if(lastCoat!==coat){CatRig.coat=coat;CatClips.animal=CatRig.animal;lastCoat=coat}
+ showBall=visible==="1";
+ if(showBall){
+  const resetBall=resetId!==reset;
+  if(resetBall){previousBall="";resetId=reset;previous=null}
+  ball.bounds(+bx,+bw,+by,+by+Number(bh),zoom,resetBall);
+ }else previousBall="";
  ctl.setScale(zoom);ctl.setLoading(loading==="1");
  if(mx!==px||my!==py)ctl.pointerMove(mx,my,now);
  px=mx;py=my;
  const button={pawLeft:"left",pawRight:"right",pawBoth:"both"}[act];
  if(button)ctl.press(button,mx,my,now);else if(act)ctl.trigger(act);
  if(+wheel)ctl.scroll(0,+wheel,now);
- if(holding!==(drag==="1")){
-  holding=drag==="1";
-  if(holding)ctl.grab({height:26,dy:14});else ctl.drop();
+ const grab=showBall&&drag==="1";
+ if(holding!==grab){
+  holding=grab;carryTime=0;
+  if(holding)ctl.grab({height:ball.b.r*1.45/zoom,dy:ball.b.r*lift});else ctl.drop();
  }
  const p=ctl.update(dt,now);
+ loop("purr",ctl.state==="purr360");
+ loop("roll",ctl.state==="roll");
+ loop("sleep",ctl.state==="sleep"&&now-sleepStart<14000);
+ if(testing==="1"&&analyser&&!measured){
+  analyser.getFloatTimeDomainData(meter);
+  if(meter.some(v=>Math.abs(v)>.0001)){report("Audio signal verified");measured=true}
+ }
+ const extra=showBall?advanceBall(p,dt,zoom,mx,my,hover==="1"):"";
+ previous=p;
  CatRig.draw(g,p.pose,{x:128,y:148,scale:1.16,view:[-39,-60,295,273]});
- if(p.grip&&holding)yarn(p,zoom,now);
- port.postMessage([ctl.state,Math.round(p.x),Math.round(p.y),canvas.toDataURL().split(",")[1]].join("|"));
+ port.postMessage([ctl.state,Math.round(p.x),Math.round(p.y),canvas.toDataURL().split(",")[1],extra].join("|"));
  }catch(err){port.postMessage("error|"+err)}
 });
+prepareAudio();
 port.postMessage("ready");
 })();
 </script>

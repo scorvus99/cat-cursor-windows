@@ -53,7 +53,17 @@ static class Builder {
      input.CopyTo(dest);
    }
    string html=Path.Combine(dir,"view.html");
-   string page=File.ReadAllText(html).Replace("<!-- ENGINE -->","<script>"+Encoding.UTF8.GetString(data)+"</script>");
+   // Only the pinned local script supplies the rig, clips, sound samples and
+   // yarn simulation. Leave out the browser playground and its DOM handlers.
+   string engine=Encoding.UTF8.GetString(data);
+   int end=engine.IndexOf("{let $A=function(A,e,a,c,h)",StringComparison.Ordinal);
+   int ball=engine.IndexOf("const oA=(()=>",StringComparison.Ordinal);
+   int stop=engine.IndexOf(",GA=[];cA.on(",ball,StringComparison.Ordinal);
+   if(end<0||ball<=end||stop<=ball)throw new InvalidDataException("Local engine layout mismatch.");
+   string runtime=engine.Substring(0,end)+
+    "{const VA=Math.sin(CatRig.ELEVATION),z=Math.cos(CatRig.ELEVATION),B=2*Math.PI,aq=(x,a,b)=>Math.max(a,Math.min(x,b));"+
+    engine.Substring(ball,stop-ball)+";window.petAssets={ball:oA,audio:JV,depth:VA,lift:z};}})();";
+   string page=File.ReadAllText(html).Replace("<!-- ENGINE -->","<script>"+runtime+"</script>");
    File.WriteAllText(html,page,new UTF8Encoding(false));
    Compile(dir,"/out:CatCursor.exe /r:Microsoft.Web.WebView2.Core.dll /resource:view.html,view.html Pet.cs Volume.cs");
    Compile(dir,"/out:CatCursor-Offline.exe /resource:CatCursor.exe /resource:Microsoft.Web.WebView2.Core.dll /resource:WebView2Loader.dll /resource:LICENSE.txt /resource:NOTICE.txt Portable.cs");

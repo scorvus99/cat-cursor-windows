@@ -11,3 +11,5 @@ frame*.png
 *.user
 app.js
 *-frame*.png
+CatCursor.ini
+yarn.png

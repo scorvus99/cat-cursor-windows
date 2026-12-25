@@ -45,27 +45,38 @@ Right-click the cat in the system tray to switch coat color, change size, previe
 | --- | --- |
 | Move the mouse | Walks or runs after the pointer |
 | Click the left, right, or middle button | Swats with the left paw, right paw, or both paws |
-| Drag with the left button | Holds a ball of yarn until you release the button |
+| Click the yarn ball | Bats the ball away |
+| Start a left-button drag on the ball | Holds the yarn, then releases it to roll and bounce |
 | Scroll the wheel | Rolls over |
 | Shake the mouse gently | Purrs and turns around |
 | Shake the mouse quickly | Spins and falls over |
 | Leave the mouse still | Sits, lies down, then falls asleep |
-| Change the system volume | Shows a meow animation |
+| Change the system volume | Meows |
 
-The standard Windows pointer stays visible. Clicks pass through the cat to the window underneath. The app draws the yarn separately and runs silently. It processes pointer movement, button presses, and volume changes locally and never changes the system volume.
+The standard pointer stays visible and clicks pass through the cat. The yarn ball has its own small interactive area. Selecting text, dragging files, and moving windows will not pick it up. Use **Show yarn ball** to hide or restore it, or **Reset yarn position** to bring it to the current monitor.
+
+### Purr and turn
+
+With the mouse buttons released, move the pointer back and forth along a short straight line. Try two or three smooth cycles over 1–1.5 seconds, traveling about 50–100 pixels each way. A faster shake can trigger **Spin and fall** instead. You can also choose **Animations → Purr and turn** in the tray.
+
+### Sound effects
+
+The builder uses the original cat effects and yarn simulation from your local script. Open **Sound effects** in the tray to adjust the volume (40% by default), mute all sounds, or toggle meows, purring, paw taps, yarn and stretch, rolls and falls, and sleeping independently. Choose **Preview meow** to try the current settings with meows enabled. These controls leave the Windows volume unchanged.
+
+After you change a sound setting or yarn visibility, the app saves those preferences to `CatCursor.ini` beside the portable EXE. The file is optional. In a read-only folder, changes last until you exit.
 
 ## Build from source
 
-Run `.\compile.ps1` in PowerShell from the repository root on Windows x64. It builds `dist\v1.1.1\CatCursor-Builder.exe`. The first source build downloads Microsoft WebView2 SDK 1.0.2903.40 from NuGet and verifies its SHA-256 hash. Keep `build\sdk.zip` for subsequent offline builds. Both executables include the [SDK license](third-party/webview2/LICENSE.txt) and [third-party notices](third-party/webview2/NOTICE.txt).
+Run `.\compile.ps1` in PowerShell from the repository root on Windows x64. It builds `dist\v1.2.0\CatCursor-Builder.exe`. The first source build downloads Microsoft WebView2 SDK 1.0.2903.40 from NuGet and verifies its SHA-256 hash. Keep `build\sdk.zip` for subsequent offline builds. Both executables include the [SDK license](third-party/webview2/LICENSE.txt) and [third-party notices](third-party/webview2/NOTICE.txt).
 
 To build the portable app without dialogs, supply the path to your local script and a new output file name.
 
 ```powershell
-.\dist\v1.1.1\CatCursor-Builder.exe "D:\Files\app.js" "D:\Files\CatCursor-Offline.exe"
+.\dist\v1.2.0\CatCursor-Builder.exe "D:\Files\app.js" "D:\Files\CatCursor-Offline.exe"
 ```
 
 ## Test offline operation
 
 Run `CatCursor-Offline.exe --test` from a separate writable folder. The test disables networking inside WebView2, checks 1,020 frames per coat color, and writes `test.log` and PNG frames to the working directory. It leaves the system pointer in place.
 
-A successful run exits with code zero and logs `black states 16`, `orange states 16`, and `done`. The app also blocks HTTP and HTTPS requests from the animation page during normal use.
+A successful run exits with code zero and logs `black states 16`, `orange states 16`, and `done`. The test checks yarn grabs and verifies an audio signal internally while keeping the test window muted. The app also blocks HTTP and HTTPS requests from the animation page during normal use.

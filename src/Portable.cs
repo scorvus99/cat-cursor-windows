@@ -19,6 +19,7 @@ static class Portable {
    var info=new ProcessStartInfo(Path.Combine(dir,"CatCursor.exe"),test?"--test":"");
    info.UseShellExecute=false;
    info.WorkingDirectory=test?Environment.CurrentDirectory:dir;
+   info.EnvironmentVariables["CATCURSOR_SETTINGS"]=Path.Combine(test?dir:AppDomain.CurrentDomain.BaseDirectory,"CatCursor.ini");
    // Optional unpacked Microsoft Fixed Version Runtime for PCs without Evergreen.
    string runtime=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"WebView2");
    if(File.Exists(Path.Combine(runtime,"msedgewebview2.exe")))
