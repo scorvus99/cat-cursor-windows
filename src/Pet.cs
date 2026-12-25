@@ -138,13 +138,54 @@ class Pet : Form {
  [DllImport("user32.dll")] static extern bool RegisterRawInputDevices(ref Device device,int count,int size);
  [DllImport("user32.dll")] static extern uint GetRawInputData(IntPtr h,uint command,byte[] buf,ref uint size,uint header);
  readonly byte[] mouse=new byte[64];
+ Point pressPoint;
+ bool desktopPressed,desktopDrag;
+ void StartDesktopPress(Point at){
+  desktopPressed=!yarn.Held&&!yarn.Hit(at);
+  desktopDrag=false;
+  pressPoint=at;
+  if(desktopPressed)Act("pawLeft");
+ }
+ void TrackDesktopPress(Point at,bool leftDown){
+  if(!leftDown||yarn.Held||paused||menu.Visible){
+   desktopPressed=desktopDrag=false;
+   return;
+  }
+  if(desktopPressed&&(Math.Abs(at.X-pressPoint.X)>5||Math.Abs(at.Y-pressPoint.Y)>5))desktopDrag=true;
+ }
+ [DllImport("user32.dll",SetLastError=true)]
+ static extern bool SetWindowPos(IntPtr window,IntPtr after,int x,int y,int width,int height,uint flags);
+ [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr window,uint command);
+ static bool IsAbove(IntPtr upper,IntPtr lower){
+  // Other windows may sit between these two in the desktop's z-order.
+  for(int n=0;n<128&&lower!=IntPtr.Zero;n++){
+   lower=GetWindow(lower,3);
+   if(lower==upper)return true;
+  }
+  return false;
+ }
+ bool? lastFront;
+ void ArrangeBall(bool front){
+  if(!yarn.Visible||paused){lastFront=null;return;}
+  if(lastFront==front&&!yarn.Held)return;
+  IntPtr upper=front?yarn.Handle:Handle,lower=front?Handle:yarn.Handle;
+  if(!IsAbove(upper,lower)){
+   SetWindowPos(lower,upper,0,0,0,0,0x0013);
+   if(!IsAbove(upper,lower))SetWindowPos(upper,new IntPtr(-1),0,0,0,0,0x0013);
+  }
+  bool ordered=IsAbove(upper,lower);
+  if(test&&lastFront!=front)Log("Yarn "+(front?"in front":"behind")+" order verified: "+ordered);
+  lastFront=ordered?(bool?)front:null;
+  if(test&&!ordered)failed=true;
+ }
  protected override void WndProc(ref Message msg){
   if(msg.Msg==0xff&&!paused&&!test&&menu!=null&&!menu.Visible){
    uint n=64;
    // RAWINPUTHEADER = 24 bytes on x64, followed by RAWMOUSE.
    if(GetRawInputData(msg.LParam,0x10000003,mouse,ref n,24)==48 && BitConverter.ToInt32(mouse,0)==0){
     int f=BitConverter.ToUInt16(mouse,28);
-    if((f&1)!=0&&!yarn.Held&&!yarn.Hit(Cursor.Position))Act("pawLeft");
+    if((f&1)!=0)StartDesktopPress(Cursor.Position);
+    if((f&2)!=0)desktopPressed=desktopDrag=false;
     if((f&4)!=0)Act("pawRight");
     if((f&16)!=0)Act("pawBoth");
     if((f&0xc00)!=0)wheel-=BitConverter.ToInt16(mouse,30);
@@ -194,7 +235,7 @@ class Pet : Form {
   var load=new ToolStripMenuItem("Show loading animation"){CheckOnClick=true};
   load.CheckedChanged+=delegate{loading=load.Checked;};menu.Items.Add(load);
   var pause=new ToolStripMenuItem("Hide and pause"){CheckOnClick=true};
-  pause.CheckedChanged+=delegate{yarn.ReleaseBall();paused=pause.Checked;Visible=!paused;
+  pause.CheckedChanged+=delegate{desktopPressed=desktopDrag=false;yarn.ReleaseBall();paused=pause.Checked;Visible=!paused;
    if(paused)yarn.Hide();
    if(web!=null){web.IsMuted=paused||muted||test;if(paused)web.PostWebMessageAsString("pause");}
    if(!paused)resetId++;};menu.Items.Add(pause);
@@ -251,7 +292,10 @@ class Pet : Form {
   Point m=Cursor.Position;
   Rectangle v=SystemInformation.VirtualScreen;
   int x=m.X-v.Left+500,y=m.Y-v.Top+500;
-  if(!test)yarn.Track(m);
+  if(!test){
+   yarn.Track(m);
+   TrackDesktopPress(m,(Control.MouseButtons&MouseButtons.Left)!=0);
+  }
   if(watch.ElapsedMilliseconds>=poll){
    poll=watch.ElapsedMilliseconds+250;
    if(volume.Changed()&&!test)Act("meow");
@@ -282,7 +326,14 @@ class Pet : Form {
    if(frames==845)Act("lieDown");
    if(frames==880)Act("sleep");
    if(frames==930)Act("wake");
-   if(frames>=1020){
+   if(frames>=1020&&frames<1070){
+    Point start=new Point(yarn.Center.X+yarn.Radius+80,yarn.Center.Y);
+    if(frames==1020)StartDesktopPress(start);
+    int delta=Math.Max(0,frames-1024)*4;
+    x+=delta;
+    TrackDesktopPress(new Point(start.X+delta,start.Y),frames<1060);
+   }
+   if(frames>=1070){
     foreach(string id in "idle walk run sit loading lieDown sleep wake pawLeft pawRight pawBoth spinFall purr360 stretch meow roll".Split(' ')){
      if(!states.Contains(id)){Log("missing "+id);failed=true;}
     }
@@ -300,7 +351,7 @@ class Pet : Form {
   busy=true;sent=watch.ElapsedMilliseconds;
   var area=Screen.FromPoint(yarn.Visible&&!yarn.Dragging?yarn.Center:m).WorkingArea;
   web.PostWebMessageAsString(string.Join("|",x,y,zoom,orange?"orange":"black",act,wheel,loading?1:0,
-   yarn.Dragging?1:0,showYarn?1:0,resetId,area.Left-v.Left+500,area.Top-v.Top+500,area.Width,area.Height,
+   yarn.Dragging?1:desktopDrag?2:0,showYarn?1:0,resetId,area.Left-v.Left+500,area.Top-v.Top+500,area.Width,area.Height,
    muted?0:volumePercent,sounds,yarn.Hit(m)||yarn.Held?1:0,test?1:0));
   wheel=0;
  }
@@ -319,7 +370,16 @@ class Pet : Form {
   busy=false;
   if(value=="ready"){ready=true;Log(value);return;}
   if(value.StartsWith("error|")){failed=true;Log(value);status.Text="Animation error";if(test){Environment.ExitCode=2;Close();}return;}
-  var p=value.Split('|');if(p.Length!=5&&p.Length!=8)return;
+  var p=value.Split('|');if(p.Length!=7&&p.Length!=10)return;
+  if(test){
+   if(frames==168||frames==1040){
+    bool ballDrag=frames==168;
+    bool valid=p[5]==(ballDrag?"1":"2")&&p[0]=="stretch"&&(!ballDrag||p[4]=="0");
+    Log((ballDrag?"Yarn":"Desktop")+" grip verified: "+valid);
+    if(!valid)failed=true;
+   }
+   if((frames==1023||frames==1065)&&p[5]!="0")failed=true;
+  }
   if(state!=p[0]){
    state=p[0];Log(state+" "+frames+" "+p[1]+" "+p[2]);
    if(test)states.Add(state);
@@ -333,20 +393,21 @@ class Pet : Form {
   y=Math.Max(area.Top+52,Math.Min(area.Bottom-28,y));
   using(var stream=new MemoryStream(Convert.FromBase64String(p[3])))
   using(var bitmap=new Bitmap(stream)){
-   if(test && (frames%30==0||frames==168))bitmap.Save((orange?"orange":"black")+"-frame"+frames+".png",System.Drawing.Imaging.ImageFormat.Png);
+   if(test && (frames%30==0||frames==169||frames==1041))bitmap.Save((orange?"orange":"black")+"-frame"+frames+".png",System.Drawing.Imaging.ImageFormat.Png);
    Draw(Handle,bitmap,new Point(x-bitmap.Width/2,y-bitmap.Height*5/8));
   }
-  if(p.Length==8&&showYarn&&!paused){
+  if(p.Length==10&&showYarn&&!paused){
    var v=SystemInformation.VirtualScreen;
-   yarn.Center=new Point(int.Parse(p[4])-500+v.Left,int.Parse(p[5])-500+v.Top);
-   yarn.Radius=int.Parse(p[6]);
-   using(var stream=new MemoryStream(Convert.FromBase64String(p[7])))
+   yarn.Center=new Point(int.Parse(p[6])-500+v.Left,int.Parse(p[7])-500+v.Top);
+   yarn.Radius=int.Parse(p[8]);
+   using(var stream=new MemoryStream(Convert.FromBase64String(p[9])))
    using(var ball=new Bitmap(stream)){
     if(test&&frames==1)ball.Save("yarn.png",System.Drawing.Imaging.ImageFormat.Png);
-    if(!yarn.Visible)yarn.Show();
+    if(!yarn.Visible){yarn.Show();lastFront=null;}
     Draw(yarn.Handle,ball,new Point(yarn.Center.X-ball.Width/2,yarn.Center.Y-ball.Height/2));
    }
   }
+  ArrangeBall(p[4]=="1");
   if(watch.ElapsedMilliseconds-sent>=16)BeginInvoke(new Action(delegate{Tick(null,EventArgs.Empty);}));
  }
  void Draw(IntPtr target,Bitmap bitmap,Point pos){

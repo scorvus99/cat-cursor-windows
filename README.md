@@ -45,6 +45,7 @@ Right-click the cat in the system tray to switch coat color, change size, previe
 | --- | --- |
 | Move the mouse | Walks or runs after the pointer |
 | Click the left, right, or middle button | Swats with the left paw, right paw, or both paws |
+| Hold the left button and drag a file, move a window, or select text | Reaches forward with both paws without picking up the yarn |
 | Click the yarn ball | Bats the ball away |
 | Start a left-button drag on the ball | Holds the yarn, then releases it to roll and bounce |
 | Scroll the wheel | Rolls over |
@@ -53,7 +54,7 @@ Right-click the cat in the system tray to switch coat color, change size, previe
 | Leave the mouse still | Sits, lies down, then falls asleep |
 | Change the system volume | Meows |
 
-The standard pointer stays visible and clicks pass through the cat. The yarn ball has its own small interactive area. Selecting text, dragging files, and moving windows will not pick it up. Use **Show yarn ball** to hide or restore it, or **Reset yarn position** to bring it to the current monitor.
+The standard pointer stays visible and clicks pass through the cat. Only a drag that starts on the ball can pick it up. The ball stays behind the paws during a grab and while the cat lets go. Once clear, it can roll in front of the cat again. Use **Show yarn ball** to hide or restore it, or **Reset yarn position** to bring it to the current monitor. Ordinary drag animations also work with the yarn hidden.
 
 ### Purr and turn
 
@@ -67,16 +68,16 @@ After you change a sound setting or yarn visibility, the app saves those prefere
 
 ## Build from source
 
-Run `.\compile.ps1` in PowerShell from the repository root on Windows x64. It builds `dist\v1.2.0\CatCursor-Builder.exe`. The first source build downloads Microsoft WebView2 SDK 1.0.2903.40 from NuGet and verifies its SHA-256 hash. Keep `build\sdk.zip` for subsequent offline builds. Both executables include the [SDK license](third-party/webview2/LICENSE.txt) and [third-party notices](third-party/webview2/NOTICE.txt).
+Run `.\compile.ps1` in PowerShell from the repository root on Windows x64. It builds `dist\v1.2.1\CatCursor-Builder.exe`. The first source build downloads Microsoft WebView2 SDK 1.0.2903.40 from NuGet and verifies its SHA-256 hash. Keep `build\sdk.zip` for subsequent offline builds. Both executables include the [SDK license](third-party/webview2/LICENSE.txt) and [third-party notices](third-party/webview2/NOTICE.txt).
 
 To build the portable app without dialogs, supply the path to your local script and a new output file name.
 
 ```powershell
-.\dist\v1.2.0\CatCursor-Builder.exe "D:\Files\app.js" "D:\Files\CatCursor-Offline.exe"
+.\dist\v1.2.1\CatCursor-Builder.exe "D:\Files\app.js" "D:\Files\CatCursor-Offline.exe"
 ```
 
 ## Test offline operation
 
-Run `CatCursor-Offline.exe --test` from a separate writable folder. The test disables networking inside WebView2, checks 1,020 frames per coat color, and writes `test.log` and PNG frames to the working directory. It leaves the system pointer in place.
+Run `CatCursor-Offline.exe --test` from a separate writable folder. The test disables networking inside WebView2, checks 1,070 frames per coat color, and writes `test.log` and PNG frames to the working directory. It simulates desktop and yarn drags, checks the relative order of both windows, and leaves the system pointer in place.
 
 A successful run exits with code zero and logs `black states 16`, `orange states 16`, and `done`. The test checks yarn grabs and verifies an audio signal internally while keeping the test window muted. The app also blocks HTTP and HTTPS requests from the animation page during normal use.

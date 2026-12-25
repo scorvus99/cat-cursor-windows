@@ -10,6 +10,7 @@ const yarn=document.createElement("canvas"), pen=yarn.getContext("2d",{willReadF
 const {ball,audio,depth,lift}=window.petAssets;
 const report=message=>port.postMessage("info|"+message);
 let ctl, old=0, px,py, lastCoat,holding=false,previous,resetId=-1,previousBall="";
+let dragMode="0",behindCat=false;
 let context,master,analyser,level=0,enabled=0,sleepStart=0,lastMeow=-1000;
 const samples={},playing=new Set(),counts=new Set();
 const groups={meow1:1,meow2:1,meow3:1,meow4:1,mew1:1,mew2:1,purr:2,pat:4,pats:4,rub:8,drop:8,roll:16,fall:16,sleep:32};
@@ -94,7 +95,7 @@ function advanceBall(p,dt,zoom,mouseX,mouseY,hover){
   const fraction=Math.min(1,Math.max(carryTime/.3,1-Math.exp(-dt/.035)));
   ball.carry(b.x+(mouseX+(tx-mouseX)*w-b.x)*fraction,
    b.z+((mouseY+b.r*lift+(ty-mouseY-b.r*lift)*w)/depth-b.z)*fraction,dt);
- }else if(previous&&!hover&&dt>0&&b.y<1.5*b.r){
+ }else if(previous&&dragMode==="0"&&!hover&&dt>0&&b.y<1.5*b.r){
   // Push the ball away from the cat's chest in the ground plane.
   const a=p.pose.root.yaw;
   const dx=b.x-p.x-Math.sin(a)*6*zoom,dz=b.z-p.y/depth-Math.cos(a)*6*zoom;
@@ -106,6 +107,9 @@ function advanceBall(p,dt,zoom,mouseX,mouseY,hover){
    if(speed>0)ball.push(nx*speed*1.12,nz*speed*1.12,speed>500?90:0);
   }
  }
+ // Keep the yarn behind the paws until the cat has finished letting go.
+ const near=Math.hypot(b.x-p.x,b.z-p.y/depth)<30*zoom+b.r;
+ behindCat=(holding&&!!p.grip)||(behindCat&&(!!p.grip||near));
  ball.step(dt,holding);
  const c=ball.center(),x=Math.round(c.x),y=Math.round(c.y);
  const key=[x,y,b.r,b.y.toFixed(2),b.m[0].toFixed(4)].join(",");
@@ -135,7 +139,7 @@ port.addEventListener("message",ev=>{
  showBall=visible==="1";
  if(showBall){
   const resetBall=resetId!==reset;
-  if(resetBall){previousBall="";resetId=reset;previous=null}
+  if(resetBall){previousBall="";resetId=reset;previous=null;behindCat=false}
   ball.bounds(+bx,+bw,+by,+by+Number(bh),zoom,resetBall);
  }else previousBall="";
  ctl.setScale(zoom);ctl.setLoading(loading==="1");
@@ -144,10 +148,16 @@ port.addEventListener("message",ev=>{
  const button={pawLeft:"left",pawRight:"right",pawBoth:"both"}[act];
  if(button)ctl.press(button,mx,my,now);else if(act)ctl.trigger(act);
  if(+wheel)ctl.scroll(0,+wheel,now);
- const grab=showBall&&drag==="1";
- if(holding!==grab){
-  holding=grab;carryTime=0;
-  if(holding)ctl.grab({height:ball.b.r*1.45/zoom,dy:ball.b.r*lift});else ctl.drop();
+ // 0 = free, 1 = yarn, 2 = ordinary desktop drag. Only yarn moves the ball.
+ const next=drag==="1"&&!showBall?"0":drag;
+ if(dragMode!==next){
+  if(dragMode!=="0")ctl.drop();
+  dragMode="0";carryTime=0;
+  if(next!=="0"){
+   const grip=next==="1"?{height:ball.b.r*1.45/zoom,dy:ball.b.r*lift}:{height:2,dy:0};
+   if(ctl.grab(grip))dragMode=next;
+  }
+  holding=dragMode==="1";
  }
  const p=ctl.update(dt,now);
  loop("purr",ctl.state==="purr360");
@@ -160,7 +170,8 @@ port.addEventListener("message",ev=>{
  const extra=showBall?advanceBall(p,dt,zoom,mx,my,hover==="1"):"";
  previous=p;
  CatRig.draw(g,p.pose,{x:128,y:148,scale:1.16,view:[-39,-60,295,273]});
- port.postMessage([ctl.state,Math.round(p.x),Math.round(p.y),canvas.toDataURL().split(",")[1],extra].join("|"));
+ const front=showBall&&!holding&&!behindCat&&ball.b.z*depth>p.y;
+ port.postMessage([ctl.state,Math.round(p.x),Math.round(p.y),canvas.toDataURL().split(",")[1],front?1:0,dragMode,extra].join("|"));
  }catch(err){port.postMessage("error|"+err)}
 });
 prepareAudio();
