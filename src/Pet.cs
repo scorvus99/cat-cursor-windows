@@ -61,30 +61,30 @@ class Pet : Form {
   test=check;FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;TopMost=true;
   StartPosition=FormStartPosition.Manual;Bounds=new Rectangle(-500,-500,256,256);
   var menu=new ContextMenuStrip();
-  status=new ToolStripMenuItem("Загрузка…"){Enabled=false};menu.Items.Add(status);
-  menu.Items.Add("Сменить окрас",null,delegate{orange=!orange;});
-  var sizes=new ToolStripMenuItem("Размер");
+  status=new ToolStripMenuItem("Starting…"){Enabled=false};menu.Items.Add(status);
+  menu.Items.Add("Switch coat color",null,delegate{orange=!orange;});
+  var sizes=new ToolStripMenuItem("Size");
   foreach(string pair in new[]{"75%|0.87","100%|1.16","125%|1.45","150%|1.74"}){
    string[] p=pair.Split('|');sizes.DropDownItems.Add(p[0],null,delegate{zoom=p[1];});
   }
   menu.Items.Add(sizes);
-  var moves=new ToolStripMenuItem("Анимации");
-  foreach(string pair in new[]{"Стоять|idle","Идти|walk","Бежать|run","Сесть|sit","Загрузка|loading","Лечь|lieDown","Спать|sleep","Проснуться|wake","Левая лапа|pawLeft","Правая лапа|pawRight","Обе лапы|pawBoth","Закружиться|spinFall","Мурлыкать|purr360","Потянуться|stretch","Мяукнуть|meow","Перекат|roll"}){
+  var moves=new ToolStripMenuItem("Animations");
+  foreach(string pair in new[]{"Idle|idle","Walk|walk","Run|run","Sit|sit","Loading|loading","Lie down|lieDown","Sleep|sleep","Wake up|wake","Left paw|pawLeft","Right paw|pawRight","Both paws|pawBoth","Spin and fall|spinFall","Purr and turn|purr360","Stretch|stretch","Meow|meow","Roll|roll"}){
    string[] p=pair.Split('|');moves.DropDownItems.Add(p[0],null,delegate{Act(p[1]);});
   }
   menu.Items.Add(moves);
-  var load=new ToolStripMenuItem("Показывать загрузку"){CheckOnClick=true};
+  var load=new ToolStripMenuItem("Show loading animation"){CheckOnClick=true};
   load.CheckedChanged+=delegate{loading=load.Checked;};menu.Items.Add(load);
-  var pause=new ToolStripMenuItem("Скрыть и приостановить"){CheckOnClick=true};
+  var pause=new ToolStripMenuItem("Hide and pause"){CheckOnClick=true};
   pause.CheckedChanged+=delegate{down=drag=false;paused=pause.Checked;Visible=!paused;};menu.Items.Add(pause);
-  menu.Items.Add("Перезагрузить",null,delegate{if(web!=null){ready=busy=false;web.Reload();}});
+  menu.Items.Add("Reload",null,delegate{if(web!=null){ready=busy=false;web.Reload();}});
   menu.Items.Add("Cat Cursor · Bitan Paul",null,delegate{Process.Start("https://cat-cursor-xi.vercel.app/");});
-  menu.Items.Add("Автор · @bitan_builds",null,delegate{Process.Start("https://x.com/bitan_builds");});
-  menu.Items.Add("Лицензии WebView2",null,delegate{
+  menu.Items.Add("Creator · @bitan_builds",null,delegate{Process.Start("https://x.com/bitan_builds");});
+  menu.Items.Add("WebView2 licenses",null,delegate{
    MessageBox.Show(File.ReadAllText(Path.Combine(Application.StartupPath,"LICENSE.txt")),"WebView2 SDK");
    Process.Start("notepad.exe","\""+Path.Combine(Application.StartupPath,"NOTICE.txt")+"\"");
   });
-  menu.Items.Add("Выход",null,delegate{Close();});
+  menu.Items.Add("Exit",null,delegate{Close();});
   tray.ContextMenuStrip=menu;tray.Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);tray.Text="Cat Cursor";tray.Visible=!test;
   timer.Tick+=Tick;
   Shown+=Start;
@@ -120,9 +120,9 @@ class Pet : Form {
    using(var reader=new StreamReader(typeof(Pet).Assembly.GetManifestResourceStream("view.html")))
     web.NavigateToString(reader.ReadToEnd());
    var d=new Device{page=1,usage=2,flags=256,window=Handle};
-   if(!test&&!RegisterRawInputDevices(ref d,1,16))MessageBox.Show("Нет доступа к кнопкам мыши");
+   if(!test&&!RegisterRawInputDevices(ref d,1,16))MessageBox.Show("Cat Cursor could not register mouse button input.");
    timer.Start();
-  }catch(Exception ex){Log(ex.ToString());if(!test)MessageBox.Show("Проверьте установку Microsoft Edge WebView2 Runtime.\n"+ex.Message);Environment.ExitCode=1;Close();}
+  }catch(Exception ex){Log(ex.ToString());if(!test)MessageBox.Show("Check that Microsoft Edge WebView2 Runtime is installed.\n"+ex.Message);Environment.ExitCode=1;Close();}
  }
  void Tick(object source,EventArgs args){
   if(paused||!ready||busy)return;
@@ -170,12 +170,12 @@ class Pet : Form {
  void Receive(string value){
   busy=false;
   if(value=="ready"){ready=true;Log(value);return;}
-  if(value.StartsWith("error|")){failed=true;Log(value);status.Text="Ошибка анимации";if(test){Environment.ExitCode=2;Close();}return;}
+  if(value.StartsWith("error|")){failed=true;Log(value);status.Text="Animation error";if(test){Environment.ExitCode=2;Close();}return;}
   var p=value.Split('|');if(p.Length!=4)return;
   if(state!=p[0]){
    state=p[0];Log(state+" "+frames+" "+p[1]+" "+p[2]);
    if(test)states.Add(state);
-   status.Text="Cat Cursor · Автономно";
+   status.Text="Cat Cursor · Offline";
   }
   frames++;
   int x=int.Parse(p[1])-500+SystemInformation.VirtualScreen.Left;
@@ -203,7 +203,7 @@ class Pet : Form {
   bool test=Array.IndexOf(args,"--test")>=0;
   using(var mutex=new System.Threading.Mutex(false,"Local\\CatCursorXiWin"+test)){
    try{
-    if(!mutex.WaitOne(0)){if(!test)MessageBox.Show("Кот уже запущен. Для смены версии выберите «Выход» в его меню рядом с часами.");return;}
+    if(!mutex.WaitOne(0)){if(!test)MessageBox.Show("Cat Cursor is already running. To switch versions, right-click the cat in the system tray and select Exit.");return;}
    }catch(System.Threading.AbandonedMutexException){}
    Application.Run(new Pet(test));
   }

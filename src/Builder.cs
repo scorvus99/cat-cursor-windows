@@ -31,20 +31,20 @@ static class Builder {
    string file,output;
    if(batch){file=args[0];output=args[1];}
    else{
-    using(var open=new OpenFileDialog{Title="Выберите локальный app.js · Cat Cursor от Bitan Paul",Filter="Cat Cursor (app.js)|app.js|JavaScript (*.js)|*.js"}){
+    using(var open=new OpenFileDialog{Title="Select a local app.js file · Cat Cursor by Bitan Paul",Filter="Cat Cursor (app.js)|app.js|JavaScript (*.js)|*.js"}){
      if(open.ShowDialog()!=DialogResult.OK)return 0;
      file=open.FileName;
     }
-    using(var save=new SaveFileDialog{Title="Сохранить автономную программу",FileName="CatCursor-Offline.exe",Filter="Windows (*.exe)|*.exe"}){
+    using(var save=new SaveFileDialog{Title="Save the offline app",FileName="CatCursor-Offline.exe",Filter="Windows (*.exe)|*.exe"}){
      if(save.ShowDialog()!=DialogResult.OK)return 0;
      output=save.FileName;
     }
    }
-   if(!output.EndsWith(".exe",StringComparison.OrdinalIgnoreCase))throw new IOException("Ожидается имя с расширением .exe.");
+   if(!output.EndsWith(".exe",StringComparison.OrdinalIgnoreCase))throw new IOException("Choose a file name ending in .exe.");
    byte[] data=File.ReadAllBytes(file);
    using(var sha=SHA256.Create()){
     if(BitConverter.ToString(sha.ComputeHash(data)).Replace("-","")!=EngineHash)
-     throw new InvalidDataException("Версия app.js не совпадает с проверенной. Сборка остановлена.");
+     throw new InvalidDataException("This version of app.js does not match the supported SHA-256 hash. Check the README for the required version.");
    }
    Directory.CreateDirectory(dir);
    foreach(string item in new[]{"Pet.cs","Volume.cs","Portable.cs","cat.ico","view.html","Microsoft.Web.WebView2.Core.dll","WebView2Loader.dll","LICENSE.txt","NOTICE.txt"}){
@@ -58,7 +58,7 @@ static class Builder {
    Compile(dir,"/out:CatCursor.exe /r:Microsoft.Web.WebView2.Core.dll /resource:view.html,view.html Pet.cs Volume.cs");
    Compile(dir,"/out:CatCursor-Offline.exe /resource:CatCursor.exe /resource:Microsoft.Web.WebView2.Core.dll /resource:WebView2Loader.dll /resource:LICENSE.txt /resource:NOTICE.txt Portable.cs");
    File.Copy(Path.Combine(dir,"CatCursor-Offline.exe"),output,!batch);
-   if(!batch)MessageBox.Show("Автономная программа готова.\n"+output,"Cat Cursor");
+   if(!batch)MessageBox.Show("Your offline app is ready.\n"+output,"Cat Cursor");
    return 0;
   }catch(Exception e){
    if(!batch)MessageBox.Show(e.Message,"Cat Cursor",MessageBoxButtons.OK,MessageBoxIcon.Error);

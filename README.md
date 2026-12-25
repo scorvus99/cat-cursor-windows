@@ -1,54 +1,71 @@
-# Cat Cursor Offline · Windows 10/11 x64
+# Cat Cursor Offline for Windows
 
-Кот следует за мышью поверх окон, ловит указатель лапами и засыпает в покое. Все 16 анимаций для чёрного и рыжего кота работают локально с первого запуска.
+A desktop cat that follows your pointer, swats when you click, and falls asleep when you leave the mouse still. Choose a black cat or an orange tabby. Both have 16 animations and work offline from the first launch.
 
-**[Скачать сборщик для Windows x64](https://github.com/scorvus99/cat-cursor-windows/releases/latest/download/CatCursor-Builder.exe)** · [Релизы](https://github.com/scorvus99/cat-cursor-windows/releases)
+**[Download the Windows x64 builder](https://github.com/scorvus99/cat-cursor-windows/releases/latest/download/CatCursor-Builder.exe)** · [Release notes](https://github.com/scorvus99/cat-cursor-windows/releases)
 
-## Автор оригинала
+**Before you download**, make sure you have a local copy of the supported `app.js` file that you have permission to use. The builder needs this file once to create the portable app.
 
-Дизайн кота, модели, анимации и контроллер движения создал **[Bitan Paul (@bitan_builds)](https://x.com/bitan_builds)**.
+## Original creator
 
-[Оригинальный Cat Cursor](https://cat-cursor-xi.vercel.app/) · [Таблица анимаций](https://cat-cursor-xi.vercel.app/#sheet) · [Публикация автора в X](https://x.com/bitan_builds/status/2136065279038029899)
+**[Bitan Paul (@bitan_builds)](https://x.com/bitan_builds)** created the original cat designs, models, animations, and movement controller.
 
-Это независимая Windows-оболочка. На сайте и в изученной версии скрипта мы не нашли разрешения на распространение оригинального движка. Поэтому в публичный релиз входит сборщик без материалов автора. Потребуется локальная копия `app.js`, которую вы вправе использовать. Не публикуйте полученный EXE без разрешения правообладателя.
+[Original Cat Cursor](https://cat-cursor-xi.vercel.app/) · [Animation viewer](https://cat-cursor-xi.vercel.app/#sheet) · [Creator’s post on X](https://x.com/bitan_builds/status/2136065279038029899)
 
-## Как получить один автономный EXE
+This independent Windows project uses the original engine. We found no redistribution license on the website or in the version of the script we reviewed. The public download therefore contains only the builder. Please obtain the rights holder’s permission before redistributing the app you build.
 
-1. Запустите **CatCursor-Builder.exe**. Сборщик работает без сети и установки.
-2. Выберите локальный файл `app.js`. Сборщик сверит его SHA-256 с проверенной версией. Другие версии не выполняются.
-3. Выберите, куда сохранить **CatCursor-Offline.exe**. После сборки для запуска нужен только этот файл.
-4. Закройте старую версию через «Выход» в меню рядом с часами. Запустите **CatCursor-Offline.exe** и нажмите правой кнопкой на значок кота в трее. Там доступны смена окраса, размер, анимации и пауза.
+## Build your portable app
 
-SHA-256 поддерживаемого файла `app.js` — `3305BF0F2995F1D3FEE572DC7F1DFE07731255032FF63A42FE1A642073837DCF`.
+1. Run **CatCursor-Builder.exe**. It works offline and requires no installation.
+2. Select your local `app.js`. The builder checks its SHA-256 hash and stops if the file differs from the supported version.
+3. Choose where to save **CatCursor-Offline.exe**. Once the build finishes, you can move this file to another folder or a USB drive. You can store the builder and `app.js` separately.
+4. If another version is running, right-click the cat in the system tray and select **Exit**. Launch **CatCursor-Offline.exe**.
 
-Для запуска нужны .NET Framework 4.7.2 или новее и Microsoft Edge WebView2 Runtime. Если WebView2 уже есть в системе, достаточно одного EXE. Для компьютера без WebView2 можно распаковать [Microsoft Fixed Version x64](https://developer.microsoft.com/microsoft-edge/webview2/) в папку `WebView2` рядом с EXE, чтобы внутри находился `msedgewebview2.exe`. Используйте только официальную сборку Microsoft. См. [условия запуска Fixed Version в Windows 10](https://learn.microsoft.com/microsoft-edge/webview2/concepts/distribution#details-about-the-fixed-version-runtime-distribution-mode).
+The supported `app.js` has the following SHA-256 hash.
 
-При запуске программа распаковывает свои библиотеки и создаёт временный профиль в `%TEMP%\CatCursor-<GUID>`. При обычном выходе удаляет эту папку. После сбоя или принудительного завершения файлы могут остаться. Автозагрузка не добавляется. EXE без цифровой подписи.
-
-## Управление
-
-| Действие | Реакция |
-| --- | --- |
-| Двигать мышью | Ходьба или бег |
-| Левая, правая или средняя кнопка | Удар соответствующей лапой или обеими |
-| Перетаскивание левой кнопкой | Кот держит клубок |
-| Колесо | Перекат |
-| Плавно покачать мышь или резко встряхнуть | Мурлыканье или кувырок |
-| Оставить мышь неподвижной | Кот садится, ложится и засыпает |
-| Изменить громкость | Визуальное мяуканье |
-
-Windows сохраняет обычный указатель. Клубок рисуется отдельно во время перетаскивания и исчезает после отпускания кнопки. Программа работает без звука. Положение мыши, кнопки и уровень громкости обрабатываются локально. Программа не меняет системную громкость.
-
-## Сборка из исходников
-
-В PowerShell на Windows x64 запустите из корня проекта `.\compile.ps1`. Команда создаёт `dist\v1.1.0\CatCursor-Builder.exe`. При первой сборке из исходников PowerShell загружает Microsoft WebView2 SDK 1.0.2903.40 из NuGet и проверяет SHA-256. Для повторной сборки без сети сохраните `build\sdk.zip`. [Лицензия SDK](third-party/webview2/LICENSE.txt) и [уведомления](third-party/webview2/NOTICE.txt) встроены в оба EXE.
-
-Для сборки без диалогов укажите путь к локальному скрипту и новое имя выходного файла.
-
-```powershell
-.\dist\v1.1.0\CatCursor-Builder.exe "D:\Files\app.js" "D:\Files\CatCursor-Offline.exe"
+```text
+3305BF0F2995F1D3FEE572DC7F1DFE07731255032FF63A42FE1A642073837DCF
 ```
 
-## Проверка без сети
+## Requirements
 
-Запустите `CatCursor-Offline.exe --test` из отдельной папки с правами записи. Тест отключает сеть внутри WebView2, проверяет по 1 020 кадров для каждого окраса и сохраняет `test.log` и PNG. При успехе в журнале есть `black states 16`, `orange states 16` и `done`, код выхода равен нулю. Тест не перемещает системный указатель. Запросы HTTP и HTTPS из страницы блокируются и в обычном режиме.
+- Windows 10 or 11, x64
+- .NET Framework 4.7.2 or later
+- Microsoft Edge WebView2 Runtime for the desktop app
+
+If WebView2 is already installed, you only need the portable EXE to run the cat. Otherwise, you can unpack the [Microsoft Fixed Version x64 runtime](https://developer.microsoft.com/microsoft-edge/webview2/) into a folder named `WebView2` beside the EXE. The folder should contain `msedgewebview2.exe`. See [Microsoft’s Fixed Version instructions for Windows 10](https://learn.microsoft.com/microsoft-edge/webview2/concepts/distribution#details-about-the-fixed-version-runtime-distribution-mode).
+
+Both executables are unsigned. The app extracts its libraries and creates a temporary browser profile under `%TEMP%\CatCursor-<GUID>`. It removes that folder on normal exit. A crash or forced shutdown may leave files behind. The app does not add itself to Windows startup.
+
+## Controls
+
+Right-click the cat in the system tray to switch coat color, change size, preview animations, or select **Hide and pause**.
+
+| Action | Cat’s response |
+| --- | --- |
+| Move the mouse | Walks or runs after the pointer |
+| Click the left, right, or middle button | Swats with the left paw, right paw, or both paws |
+| Drag with the left button | Holds a ball of yarn until you release the button |
+| Scroll the wheel | Rolls over |
+| Shake the mouse gently | Purrs and turns around |
+| Shake the mouse quickly | Spins and falls over |
+| Leave the mouse still | Sits, lies down, then falls asleep |
+| Change the system volume | Shows a meow animation |
+
+The standard Windows pointer stays visible. Clicks pass through the cat to the window underneath. The app draws the yarn separately and runs silently. It processes pointer movement, button presses, and volume changes locally and never changes the system volume.
+
+## Build from source
+
+Run `.\compile.ps1` in PowerShell from the repository root on Windows x64. It builds `dist\v1.1.1\CatCursor-Builder.exe`. The first source build downloads Microsoft WebView2 SDK 1.0.2903.40 from NuGet and verifies its SHA-256 hash. Keep `build\sdk.zip` for subsequent offline builds. Both executables include the [SDK license](third-party/webview2/LICENSE.txt) and [third-party notices](third-party/webview2/NOTICE.txt).
+
+To build the portable app without dialogs, supply the path to your local script and a new output file name.
+
+```powershell
+.\dist\v1.1.1\CatCursor-Builder.exe "D:\Files\app.js" "D:\Files\CatCursor-Offline.exe"
+```
+
+## Test offline operation
+
+Run `CatCursor-Offline.exe --test` from a separate writable folder. The test disables networking inside WebView2, checks 1,020 frames per coat color, and writes `test.log` and PNG frames to the working directory. It leaves the system pointer in place.
+
+A successful run exits with code zero and logs `black states 16`, `orange states 16`, and `done`. The app also blocks HTTP and HTTPS requests from the animation page during normal use.
